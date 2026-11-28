@@ -11,6 +11,7 @@
   "commands.neotpa.request.unavailable": "That teleport request is no longer available.",
   "commands.neotpa.tpa.received.0": "%s asks to teleport to you.",
   "commands.neotpa.tpa.sent.0": "You asked to teleport to %s.",
+  "commands.neotpa.tpaccept.failure_dimension": "You and %s must be in the same dimension.",
   "commands.neotpa.tpahere.received.0": "%s asks you to teleport to them.",
   "commands.neotpa.tpahere.sent.0": "You asked %s to teleport to you.",
   "commands.neotpa.tpcancel.failure_no_tpa": "You have no matching outgoing teleport request.",
