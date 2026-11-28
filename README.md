@@ -1,4 +1,4 @@
-# NeoTPA
+# Neontpa
 Server-side teleport requests for Minecraft 1.21.1 and NeoForge 21.1.116 or newer. Install the mod on the server. Vanilla clients can use the chat buttons and action bar without a resource pack.
 
 - `/tpa <player>` asks to teleport to that player.
