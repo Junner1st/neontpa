@@ -59,9 +59,6 @@ public class TPAManager {
 
         sender = request.getSender();
         if (accept) {
-            if (sender.level() != receiver.level()) {
-                return fail(receiver, "tpaccept.failure_dimension", "You and %s must be in the same dimension.", name(sender));
-            }
             for (Countdown countdown : COUNTDOWNS) {
                 if (countdown.request().involves(sender) || countdown.request().involves(receiver)) {
                     return fail(receiver, "countdown.busy", "A teleport countdown is already in progress.");
@@ -101,7 +98,7 @@ public class TPAManager {
             TPARequest request = countdown.request();
             ServerPlayer sender = request.getSender();
             ServerPlayer receiver = request.getReceiver();
-            if (!sender.isAlive() || !receiver.isAlive() || sender.level() != receiver.level()) {
+            if (!sender.isAlive() || !receiver.isAlive()) {
                 iterator.remove();
                 actionBar(sender, interrupted());
                 actionBar(receiver, interrupted());

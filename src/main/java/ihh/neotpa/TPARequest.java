@@ -2,6 +2,7 @@ package ihh.neotpa;
 
 import net.minecraft.server.level.ServerPlayer;
 
+import java.util.Set;
 import java.util.UUID;
 
 public abstract sealed class TPARequest permits TPARequest.Normal, TPARequest.Here {
@@ -39,7 +40,10 @@ public abstract sealed class TPARequest permits TPARequest.Normal, TPARequest.He
 
         @Override
         public void execute() {
-            getSender().teleportTo(getReceiver().getX(), getReceiver().getY(), getReceiver().getZ());
+            ServerPlayer player = getSender();
+            ServerPlayer target = getReceiver();
+            player.teleportTo(target.serverLevel(), target.getX(), target.getY(), target.getZ(),
+                    Set.of(), player.getYRot(), player.getXRot());
         }
     }
 
@@ -50,7 +54,10 @@ public abstract sealed class TPARequest permits TPARequest.Normal, TPARequest.He
 
         @Override
         public void execute() {
-            getReceiver().teleportTo(getSender().getX(), getSender().getY(), getSender().getZ());
+            ServerPlayer player = getReceiver();
+            ServerPlayer target = getSender();
+            player.teleportTo(target.serverLevel(), target.getX(), target.getY(), target.getZ(),
+                    Set.of(), player.getYRot(), player.getXRot());
         }
     }
 }

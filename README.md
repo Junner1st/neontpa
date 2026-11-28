@@ -4,6 +4,6 @@ Server-side teleport requests for Minecraft 1.21.1 and NeoForge 21.1.116 or newe
 - `/tpa <player>` asks to teleport to that player.
 - `/tpahere <player>` asks that player to teleport to you.
 - Open chat and click **[Accept]** or **[Deny]** on an incoming request. The original `/tpaccept [player]`, `/tpdeny [player]`, and `/tpcancel [player]` commands also work.
-- Both players see the result above the hotbar. An accepted request teleports after a configurable countdown (three seconds by default). The countdown stops if either player disconnects, dies, or moves to another dimension.
+- Both players see the result above the hotbar. An accepted request teleports after a configurable countdown (three seconds by default), including across dimensions. The destination is the target player's current dimension and position when the countdown ends. The countdown stops if either player disconnects or dies.
 
 Set `countdownSeconds` in the server-wide `<server_folder>/config/neotpa-common.toml`.
