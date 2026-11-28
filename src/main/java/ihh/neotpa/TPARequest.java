@@ -2,7 +2,10 @@ package ihh.neotpa;
 
 import net.minecraft.server.level.ServerPlayer;
 
+import java.util.UUID;
+
 public abstract sealed class TPARequest permits TPARequest.Normal, TPARequest.Here {
+    private final UUID id = UUID.randomUUID();
     private final ServerPlayer sender;
     private final ServerPlayer receiver;
 
@@ -17,6 +20,14 @@ public abstract sealed class TPARequest permits TPARequest.Normal, TPARequest.He
 
     public ServerPlayer getReceiver() {
         return receiver;
+    }
+
+    UUID getId() {
+        return id;
+    }
+
+    boolean involves(ServerPlayer player) {
+        return sender == player || receiver == player;
     }
 
     public abstract void execute();

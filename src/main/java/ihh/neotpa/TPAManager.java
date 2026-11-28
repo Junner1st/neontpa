@@ -1,129 +1,199 @@
 package ihh.neotpa;
 
-import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.player.Player;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.LinkedList;
+import java.util.List;
+import java.util.UUID;
 
 public class TPAManager {
-    public static final String TPA_SENT_0 = "commands.neotpa.tpa.sent.0";
-    public static final String TPA_SENT_1 = "commands.neotpa.tpa.sent.1";
-    public static final String TPA_RECEIVED_0 = "commands.neotpa.tpa.received.0";
-    public static final String TPA_RECEIVED_1 = "commands.neotpa.tpa.received.1";
-    public static final String TPA_ALREADY_SENT = "commands.neotpa.tpa.already_sent";
-    public static final String TPAHERE_SENT_0 = "commands.neotpa.tpahere.sent.0";
-    public static final String TPAHERE_SENT_1 = "commands.neotpa.tpahere.sent.1";
-    public static final String TPAHERE_RECEIVED_0 = "commands.neotpa.tpahere.received.0";
-    public static final String TPAHERE_RECEIVED_1 = "commands.neotpa.tpahere.received.1";
-    public static final String TPAHERE_ALREADY_SENT = "commands.neotpa.tpahere.already_sent";
-    public static final String TPACCEPT_SUCCESS_FROM = "commands.neotpa.tpaccept.success_from";
-    public static final String TPACCEPT_SUCCESS_TO = "commands.neotpa.tpaccept.success_to";
-    public static final String TPACCEPT_FAILURE_DIMENSION = "commands.neotpa.tpaccept.failure_dimension";
-    public static final String TPACCEPT_FAILURE_NO_TPA = "commands.neotpa.tpaccept.failure_no_tpa";
-    public static final String TPACCEPT_FAILURE_NO_TPA_FROM_PLAYER = "commands.neotpa.tpaccept.failure_no_tpa_from_player";
-    public static final String TPDENY_SUCCESS_FROM = "commands.neotpa.tpdeny.success_from";
-    public static final String TPDENY_SUCCESS_TO = "commands.neotpa.tpdeny.success_to";
-    public static final String TPDENY_FAILURE_NO_TPA = "commands.neotpa.tpdeny.failure_no_tpa";
-    public static final String TPDENY_FAILURE_NO_TPA_FROM_PLAYER = "commands.neotpa.tpdeny.failure_no_tpa_from_player";
-    public static final String TPCANCEL_SUCCESS_FROM = "commands.neotpa.tpcancel.success_from";
-    public static final String TPCANCEL_SUCCESS_TO = "commands.neotpa.tpcancel.success_to";
-    public static final String TPCANCEL_FAILURE_NO_TPA = "commands.neotpa.tpcancel.failure_no_tpa";
-    public static final String TPCANCEL_FAILURE_NO_TPA_FROM_PLAYER = "commands.neotpa.tpcancel.failure_no_tpa_from_player";
+    private static final int MESSAGE_COLOR = 0x66FFE6;
+    private static final int TICKS_PER_SECOND = 20;
     private static final LinkedList<TPARequest> REQUESTS = new LinkedList<>();
+    private static final List<Countdown> COUNTDOWNS = new ArrayList<>();
 
-    public static void tpa(ServerPlayer from, ServerPlayer to) {
-        TPARequest.Normal request = new TPARequest.Normal(from, to);
-        if (!REQUESTS.contains(request)) {
-            REQUESTS.addFirst(request);
-            from.sendSystemMessage(translatableColored(TPA_SENT_0, ChatFormatting.GOLD, nameColored(to)));
-            from.sendSystemMessage(translatableColored(TPA_SENT_1, ChatFormatting.GOLD, literalColored("/tpcancel", ChatFormatting.RED)));
-            to.sendSystemMessage(translatableColored(TPA_RECEIVED_0, ChatFormatting.GOLD, nameColored(from)));
-            to.sendSystemMessage(translatableColored(TPA_RECEIVED_1, ChatFormatting.GOLD, literalColored("/tpaccept", ChatFormatting.GREEN), literalColored("/tpdeny", ChatFormatting.RED)));
-        } else {
-            from.sendSystemMessage(translatableColored(TPA_ALREADY_SENT, ChatFormatting.GOLD, nameColored(to)));
+    private record Countdown(TPARequest request, int finishTick) {}
+
+    static int sendRequest(TPARequest request) {
+        ServerPlayer sender = request.getSender();
+        ServerPlayer receiver = request.getReceiver();
+        if (sender == receiver) {
+            return fail(sender, "request.self", "Choose another player for the teleport request.");
         }
-    }
-
-    public static void tpaHere(ServerPlayer from, ServerPlayer to) {
-        TPARequest.Here request = new TPARequest.Here(from, to);
-        if (!REQUESTS.contains(request)) {
-            REQUESTS.addFirst(request);
-            from.sendSystemMessage(translatableColored(TPAHERE_SENT_0, ChatFormatting.GOLD, nameColored(to)));
-            from.sendSystemMessage(translatableColored(TPAHERE_SENT_1, ChatFormatting.GOLD, literalColored("/tpcancel", ChatFormatting.RED)));
-            to.sendSystemMessage(translatableColored(TPAHERE_RECEIVED_0, ChatFormatting.GOLD, nameColored(from)));
-            to.sendSystemMessage(translatableColored(TPAHERE_RECEIVED_1, ChatFormatting.GOLD, literalColored("/tpaccept", ChatFormatting.GREEN), literalColored("/tpdeny", ChatFormatting.RED)));
-        } else {
-            from.sendSystemMessage(translatableColored(TPAHERE_ALREADY_SENT, ChatFormatting.GOLD, nameColored(to)));
-        }
-    }
-
-    public static void tpAccept(ServerPlayer to, @Nullable ServerPlayer from) {
-        TPARequest request = getRequest(from, to);
-        if (request != null) {
-            if (request.getSender().level() == request.getReceiver().level()) {
-                request.execute();
-                REQUESTS.remove(request);
-                request.getSender().sendSystemMessage(translatableColored(TPACCEPT_SUCCESS_FROM, ChatFormatting.GOLD, nameColored(request.getReceiver())));
-                request.getReceiver().sendSystemMessage(translatableColored(TPACCEPT_SUCCESS_TO, ChatFormatting.GOLD, nameColored(request.getSender())));
-            } else {
-                to.sendSystemMessage(translatableColored(TPACCEPT_FAILURE_DIMENSION, ChatFormatting.GOLD, nameColored(request.getSender())));
+        for (TPARequest pending : REQUESTS) {
+            if (pending.getSender() == sender && pending.getReceiver() == receiver
+                    && pending.getClass() == request.getClass()) {
+                return fail(sender, "request.duplicate", "You already sent that request to %s.", name(receiver));
             }
-        } else if (from != null) {
-            to.sendSystemMessage(translatableColored(TPACCEPT_FAILURE_NO_TPA_FROM_PLAYER, ChatFormatting.GOLD, nameColored(from)));
+        }
+
+        REQUESTS.addFirst(request);
+        boolean here = request instanceof TPARequest.Here;
+        actionBar(sender, here
+                ? message("tpahere.sent.0", "You asked %s to teleport to you.", name(receiver))
+                : message("tpa.sent.0", "You asked to teleport to %s.", name(receiver)));
+        MutableComponent invitation = here
+                ? message("tpahere.received.0", "%s asks you to teleport to them.", name(sender))
+                : message("tpa.received.0", "%s asks to teleport to you.", name(sender));
+        receiver.sendSystemMessage(invitation
+                .append(" ")
+                .append(button("accept", "[Accept]", "/neotpa:respond " + request.getId() + " accept"))
+                .append(" ")
+                .append(button("deny", "[Deny]", "/neotpa:respond " + request.getId() + " deny")));
+        return 1;
+    }
+
+    static int respond(ServerPlayer receiver, @Nullable ServerPlayer sender, @Nullable UUID id, boolean accept) {
+        TPARequest request = findRequest(sender, receiver, id);
+        if (request == null) {
+            return fail(receiver, "request.unavailable", "That teleport request is no longer available.");
+        }
+
+        sender = request.getSender();
+        if (accept) {
+            if (sender.level() != receiver.level()) {
+                return fail(receiver, "tpaccept.failure_dimension", "You and %s must be in the same dimension.", name(sender));
+            }
+            for (Countdown countdown : COUNTDOWNS) {
+                if (countdown.request().involves(sender) || countdown.request().involves(receiver)) {
+                    return fail(receiver, "countdown.busy", "A teleport countdown is already in progress.");
+                }
+            }
+            REQUESTS.remove(request);
+            int countdownSeconds = NeoTPAConfig.COUNTDOWN_SECONDS.get();
+            int finishTick = receiver.serverLevel().getServer().getTickCount() + countdownSeconds * TICKS_PER_SECOND;
+            COUNTDOWNS.add(new Countdown(request, finishTick));
+            showCountdown(request, countdownSeconds);
         } else {
-            to.sendSystemMessage(translatableColored(TPACCEPT_FAILURE_NO_TPA, ChatFormatting.GOLD));
+            REQUESTS.remove(request);
+            actionBar(sender, message("tpdeny.success_from", "%s denied your teleport request.", name(receiver)));
+            actionBar(receiver, message("tpdeny.success_to", "You denied %s's teleport request.", name(sender)));
+        }
+        return 1;
+    }
+
+    static int tpCancel(ServerPlayer sender, @Nullable ServerPlayer receiver) {
+        TPARequest request = findRequest(sender, receiver, null);
+        if (request == null) {
+            return fail(sender, "tpcancel.failure_no_tpa", "You have no matching outgoing teleport request.");
+        }
+
+        REQUESTS.remove(request);
+        receiver = request.getReceiver();
+        actionBar(sender, message("tpcancel.success_from", "You cancelled your teleport request to %s.", name(receiver)));
+        actionBar(receiver, message("tpcancel.success_to", "%s cancelled their teleport request.", name(sender)));
+        return 1;
+    }
+
+    static void tick(ServerTickEvent.Post event) {
+        int now = event.getServer().getTickCount();
+        var iterator = COUNTDOWNS.iterator();
+        while (iterator.hasNext()) {
+            Countdown countdown = iterator.next();
+            TPARequest request = countdown.request();
+            ServerPlayer sender = request.getSender();
+            ServerPlayer receiver = request.getReceiver();
+            if (!sender.isAlive() || !receiver.isAlive() || sender.level() != receiver.level()) {
+                iterator.remove();
+                actionBar(sender, interrupted());
+                actionBar(receiver, interrupted());
+                continue;
+            }
+
+            int remaining = countdown.finishTick() - now;
+            if (remaining <= 0) {
+                iterator.remove();
+                request.execute();
+                actionBar(sender, message("countdown.complete", "Teleport complete."));
+                actionBar(receiver, message("countdown.complete", "Teleport complete."));
+            } else if (remaining % TICKS_PER_SECOND == 0) {
+                showCountdown(request, remaining / TICKS_PER_SECOND);
+            }
         }
     }
 
-    public static void tpDeny(ServerPlayer to, @Nullable ServerPlayer from) {
-        TPARequest request = getRequest(from, to);
-        if (request != null) {
-            REQUESTS.remove(request);
-            request.getSender().sendSystemMessage(translatableColored(TPDENY_SUCCESS_FROM, ChatFormatting.GOLD, nameColored(request.getReceiver())));
-            request.getReceiver().sendSystemMessage(translatableColored(TPDENY_SUCCESS_TO, ChatFormatting.GOLD, nameColored(request.getSender())));
-        } else if (from != null) {
-            to.sendSystemMessage(translatableColored(TPDENY_FAILURE_NO_TPA_FROM_PLAYER, ChatFormatting.GOLD, nameColored(from)));
-        } else {
-            to.sendSystemMessage(translatableColored(TPDENY_FAILURE_NO_TPA, ChatFormatting.GOLD));
+    static void playerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            removeRequestsFor(player);
         }
     }
 
-    public static void tpCancel(ServerPlayer from, @Nullable ServerPlayer to) {
-        TPARequest request = getRequest(from, to);
-        if (request != null) {
-            REQUESTS.remove(request);
-            request.getSender().sendSystemMessage(translatableColored(TPCANCEL_SUCCESS_FROM, ChatFormatting.GOLD, nameColored(request.getReceiver())));
-            request.getReceiver().sendSystemMessage(translatableColored(TPCANCEL_SUCCESS_TO, ChatFormatting.GOLD, nameColored(request.getSender())));
-        } else if (to != null) {
-            from.sendSystemMessage(translatableColored(TPCANCEL_FAILURE_NO_TPA_FROM_PLAYER, ChatFormatting.GOLD, nameColored(to)));
-        } else {
-            from.sendSystemMessage(translatableColored(TPCANCEL_FAILURE_NO_TPA, ChatFormatting.GOLD));
+    static void playerCloned(PlayerEvent.Clone event) {
+        if (event.getOriginal() instanceof ServerPlayer player) {
+            removeRequestsFor(player);
         }
+    }
+
+    private static void removeRequestsFor(ServerPlayer player) {
+        REQUESTS.removeIf(request -> request.involves(player));
+        COUNTDOWNS.removeIf(countdown -> {
+            TPARequest request = countdown.request();
+            if (!request.involves(player)) {
+                return false;
+            }
+            ServerPlayer other = request.getSender() == player ? request.getReceiver() : request.getSender();
+            actionBar(other, interrupted());
+            return true;
+        });
+    }
+
+    static void serverStopped(ServerStoppedEvent event) {
+        REQUESTS.clear();
+        COUNTDOWNS.clear();
     }
 
     @Nullable
-    private static TPARequest getRequest(@Nullable ServerPlayer from, @Nullable ServerPlayer to) {
-        for (TPARequest e : REQUESTS) {
-            if ((from == null || e.getSender().equals(from)) && (to == null || e.getReceiver().equals(to))) {
-                return e;
+    private static TPARequest findRequest(@Nullable ServerPlayer sender, @Nullable ServerPlayer receiver, @Nullable UUID id) {
+        for (TPARequest request : REQUESTS) {
+            if ((sender == null || request.getSender() == sender)
+                    && (receiver == null || request.getReceiver() == receiver)
+                    && (id == null || request.getId().equals(id))) {
+                return request;
             }
         }
         return null;
     }
 
-    private static MutableComponent literalColored(String text, ChatFormatting color) {
-        return Component.literal(text).withStyle(color);
+    private static void showCountdown(TPARequest request, int seconds) {
+        ServerPlayer sender = request.getSender();
+        ServerPlayer receiver = request.getReceiver();
+        actionBar(sender, message("countdown.sender", "%s accepted. Teleport in %s s", name(receiver), seconds));
+        actionBar(receiver, message("countdown.receiver", "Accepted %s's request. Teleport in %s s", name(sender), seconds));
     }
 
-    private static MutableComponent translatableColored(String text, ChatFormatting color, Object... args) {
-        return Component.translatable(text, args).withStyle(color);
+    private static Component interrupted() {
+        return message("countdown.interrupted", "Teleport cancelled.");
     }
-    
-    private static MutableComponent nameColored(Player player) {
-        return literalColored(player.getGameProfile().getName(), ChatFormatting.GREEN);
+
+    private static int fail(ServerPlayer player, String key, String fallback, Object... args) {
+        actionBar(player, message(key, fallback, args));
+        return 0;
+    }
+
+    private static void actionBar(ServerPlayer player, Component message) {
+        player.displayClientMessage(message, true);
+    }
+
+    private static MutableComponent message(String key, String fallback, Object... args) {
+        return Component.translatableWithFallback("commands.neotpa." + key, fallback, args)
+                .withStyle(style -> style.withColor(MESSAGE_COLOR));
+    }
+
+    private static Component button(String key, String fallback, String command) {
+        return message("button." + key, fallback)
+                .withStyle(style -> style.withUnderlined(true)
+                        .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, command)));
+    }
+
+    private static String name(ServerPlayer player) {
+        return player.getGameProfile().getName();
     }
 }

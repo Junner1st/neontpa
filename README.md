@@ -1,25 +1,9 @@
+# NeoTPA
+Server-side teleport requests for Minecraft 1.21.1 and NeoForge 21.1.116 or newer. Install the mod on the server. Vanilla clients can use the chat buttons and action bar without a resource pack.
 
-Installation information
-=======
+- `/tpa <player>` asks to teleport to that player.
+- `/tpahere <player>` asks that player to teleport to you.
+- Open chat and click **[Accept]** or **[Deny]** on an incoming request. The original `/tpaccept [player]`, `/tpdeny [player]`, and `/tpcancel [player]` commands also work.
+- Both players see the result above the hotbar. An accepted request teleports after a configurable countdown (three seconds by default). The countdown stops if either player disconnects, dies, or moves to another dimension.
 
-This template repository can be directly cloned to get you started with a new
-mod. Simply create a new repository cloned from this one, by following the
-instructions provided by [GitHub](https://docs.github.com/en/repositories/creating-and-managing-repositories/creating-a-repository-from-a-template).
-
-Once you have your clone, simply open the repository in the IDE of your choice. The usual recommendation for an IDE is either IntelliJ IDEA or Eclipse.
-
-If at any point you are missing libraries in your IDE, or you've run into problems you can
-run `gradlew --refresh-dependencies` to refresh the local cache. `gradlew clean` to reset everything 
-{this does not affect your code} and then start the process again.
-
-Mapping Names:
-============
-By default, the MDK is configured to use the official mapping names from Mojang for methods and fields 
-in the Minecraft codebase. These names are covered by a specific license. All modders should be aware of this
-license. For the latest license text, refer to the mapping file itself, or the reference copy here:
-https://github.com/NeoForged/NeoForm/blob/main/Mojang.md
-
-Additional Resources: 
-==========
-Community Documentation: https://docs.neoforged.net/  
-NeoForged Discord: https://discord.neoforged.net/
+Set `countdownSeconds` in the server-wide `<server_folder>/config/neotpa-common.toml`.

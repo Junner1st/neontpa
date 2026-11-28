@@ -110,6 +110,10 @@ tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
 
+tasks.named('jar', Jar) {
+    from('LICENSE.txt')
+}
+
 idea {
     module {
         downloadSources = true

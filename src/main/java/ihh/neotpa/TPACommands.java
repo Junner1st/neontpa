@@ -6,6 +6,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.commands.arguments.UuidArgument;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
@@ -14,66 +15,37 @@ public class TPACommands {
         CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
         dispatcher.register(Commands.literal("tpa")
                 .then(Commands.argument("player", EntityArgument.player())
-                        .executes(TPACommands::tpa)));
+                        .executes(context -> TPAManager.sendRequest(new TPARequest.Normal(thisPlayer(context), thatPlayer(context))))));
         dispatcher.register(Commands.literal("tpahere")
                 .then(Commands.argument("player", EntityArgument.player())
-                        .executes(TPACommands::tpaHere)));
-        dispatcher.register(Commands.literal("tpaccept")
-                .executes(TPACommands::tpAcceptLast)
-                .then(Commands.argument("player", EntityArgument.player())
-                        .executes(TPACommands::tpAccept)));
-        dispatcher.register(Commands.literal("tpdeny")
-                .executes(TPACommands::tpDenyLast)
-                .then(Commands.argument("player", EntityArgument.player())
-                        .executes(TPACommands::tpDeny)));
+                        .executes(context -> TPAManager.sendRequest(new TPARequest.Here(thisPlayer(context), thatPlayer(context))))));
+        registerResponse(dispatcher, "tpaccept", true);
+        registerResponse(dispatcher, "tpdeny", false);
+        dispatcher.register(Commands.literal("neotpa:respond")
+                .then(Commands.argument("id", UuidArgument.uuid())
+                        .then(Commands.literal("accept")
+                                .executes(context -> respondToInvitation(context, true)))
+                        .then(Commands.literal("deny")
+                                .executes(context -> respondToInvitation(context, false)))));
         dispatcher.register(Commands.literal("tpcancel")
-                .executes(TPACommands::tpCancelLast)
+                .executes(context -> TPAManager.tpCancel(thisPlayer(context), null))
                 .then(Commands.argument("player", EntityArgument.player())
-                        .executes(TPACommands::tpCancel)));
+                        .executes(context -> TPAManager.tpCancel(thisPlayer(context), thatPlayer(context)))));
     }
 
-    private static int tpa(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        TPAManager.tpa(thisPlayer(context), thatPlayer(context));
-        return 1;
+    private static void registerResponse(CommandDispatcher<CommandSourceStack> dispatcher, String command, boolean accept) {
+        dispatcher.register(Commands.literal(command)
+                .executes(context -> TPAManager.respond(thisPlayer(context), null, null, accept))
+                .then(Commands.argument("player", EntityArgument.player())
+                        .executes(context -> TPAManager.respond(thisPlayer(context), thatPlayer(context), null, accept))));
     }
 
-    private static int tpaHere(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        TPAManager.tpaHere(thisPlayer(context), thatPlayer(context));
-        return 1;
+    private static int respondToInvitation(CommandContext<CommandSourceStack> context, boolean accept) throws CommandSyntaxException {
+        return TPAManager.respond(thisPlayer(context), null, UuidArgument.getUuid(context, "id"), accept);
     }
 
-    private static int tpAcceptLast(CommandContext<CommandSourceStack> context) {
-        TPAManager.tpAccept(thisPlayer(context), null);
-        return 1;
-    }
-
-    private static int tpAccept(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        TPAManager.tpAccept(thisPlayer(context), thatPlayer(context));
-        return 1;
-    }
-
-    private static int tpDenyLast(CommandContext<CommandSourceStack> context) {
-        TPAManager.tpDeny(thisPlayer(context), null);
-        return 1;
-    }
-
-    private static int tpDeny(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        TPAManager.tpDeny(thisPlayer(context), thatPlayer(context));
-        return 1;
-    }
-
-    private static int tpCancelLast(CommandContext<CommandSourceStack> context) {
-        TPAManager.tpCancel(thisPlayer(context), null);
-        return 1;
-    }
-
-    private static int tpCancel(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        TPAManager.tpCancel(thisPlayer(context), thatPlayer(context));
-        return 1;
-    }
-
-    private static ServerPlayer thisPlayer(CommandContext<CommandSourceStack> context) {
-        return context.getSource().getPlayer();
+    private static ServerPlayer thisPlayer(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        return context.getSource().getPlayerOrException();
     }
 
     private static ServerPlayer thatPlayer(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
